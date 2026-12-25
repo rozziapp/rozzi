@@ -1,5 +1,6 @@
 import datetime
 import razorpay
+from decouple import config
 from django.conf import settings
 from django.utils import timezone
 from django.contrib.auth.models import User
@@ -16,11 +17,11 @@ def get_or_create_plan(plan_name):
     """
     predefined_plans = {
         'seeker_29': {
-            'id': 'plan_SzgdSqEJkQ2pqi',
+            'id': config('RAZORPAY_PLAN_SEEKER_29', default='plan_SzgdSqEJkQ2pqi'),
             'amount': 29
         },
         'recruiter_99': {
-            'id': 'plan_Szh2QUrpGDfn5n',
+            'id': config('RAZORPAY_PLAN_RECRUITER_99', default='plan_Szh2QUrpGDfn5n'),
             'amount': 99
         }
     }

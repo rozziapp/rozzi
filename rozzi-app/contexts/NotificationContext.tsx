@@ -139,8 +139,9 @@ async function registerForPushNotificationsAsync(): Promise<string | null> {
   }
 
   try {
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId || 'd44c93f6-7ee8-4c78-ba2d-fc89ee6abf55';
     const pushToken = await Notifications.getExpoPushTokenAsync({
-      projectId: 'ae305170-1635-4c09-a9f2-abdf2a0f0bd8',
+      projectId,
     });
     token = pushToken.data;
     console.log('📲 Expo Push Token:', token);

@@ -1,5 +1,5 @@
 import { testConnectivity, getWorkingBackendURL } from './connectivity';
-import { getAlternativeBackendURLs } from './env';
+import { getAlternativeBackendURLs, getBackendBaseURL } from './env';
 
 interface ConnectivityResult {
   isConnected: boolean;
@@ -10,7 +10,16 @@ interface ConnectivityResult {
 
 export const initializeAppConnectivity = async (): Promise<ConnectivityResult> => {
   console.log('🚀 Initializing app connectivity...');
-  
+
+  const configuredBaseURL = getBackendBaseURL();
+  if (!__DEV__ || configuredBaseURL.startsWith('https://')) {
+    return {
+      isConnected: true,
+      workingURL: `${configuredBaseURL}/api`,
+      suggestions: [],
+    };
+  }
+
   const suggestions: string[] = [];
   
   // Test primary backend URL

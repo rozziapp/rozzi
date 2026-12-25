@@ -49,17 +49,10 @@ export default function ContactSupportScreen() {
       if (supported) {
         Linking.openURL(mailtoUrl);
       } else {
-        // Fallback: copy email to clipboard
         Alert.alert(
           'Email App Not Found',
-          'Please copy our email address and send us a message:\n\nrozzijobs@gmail.com',
-          [
-            { text: 'Copy Email', onPress: () => {
-              // You can implement clipboard functionality here
-              Alert.alert('Email Copied', 'rozzijobs@gmail.com has been copied to your clipboard.');
-            }},
-            { text: 'Cancel', style: 'cancel' }
-          ]
+          'No email app was found on this device. Please send your message to:\n\nrozzijobs@gmail.com',
+          [{ text: 'OK' }]
         );
       }
     });

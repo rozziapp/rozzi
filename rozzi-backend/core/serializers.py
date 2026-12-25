@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth.models import User
-from .models import Job, JobApplication, UserProfile, IDCard, ResumeFile, HireRequest, Follow, Block, Notification, Conversation, Message
+from .models import Job, JobApplication, UserProfile, IDCard, ResumeFile, HireRequest, Follow, Block, Notification, Conversation, Message, Report
 from django.utils import timezone
 from datetime import timedelta
 
@@ -123,8 +123,41 @@ class UserSerializer(serializers.ModelSerializer):
             return str(obj.profile.profile_picture)
         return None
 
+class PublicProfileSerializer(serializers.ModelSerializer):
+    """Public-safe profile fields exposed to other users (excludes subscription/quota details)."""
+    class Meta:
+        model = UserProfile
+        fields = ['bio', 'skills', 'profile_picture']
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if instance.profile_picture:
+            data['profile_picture'] = str(instance.profile_picture)
+        return data
+
+
+class PublicUserSerializer(serializers.ModelSerializer):
+    """Public-safe user serializer for other users' profiles, search, and job listings (no email/ID cards/resumes)."""
+    profile = PublicProfileSerializer(read_only=True)
+    full_name = serializers.SerializerMethodField()
+    profile_picture = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'first_name', 'last_name', 'full_name', 'profile', 'profile_picture']
+        read_only_fields = ['id']
+
+    def get_full_name(self, obj):
+        return f"{obj.first_name} {obj.last_name}".strip() or obj.username
+
+    def get_profile_picture(self, obj):
+        if hasattr(obj, 'profile') and obj.profile and obj.profile.profile_picture:
+            return str(obj.profile.profile_picture)
+        return None
+
+
 class JobSerializer(serializers.ModelSerializer):
-    user = UserSerializer(read_only=True)
+    user = PublicUserSerializer(read_only=True)
     applicants_count = serializers.SerializerMethodField()
     
     class Meta:
@@ -212,11 +245,6 @@ class UpdateProfileSerializer(serializers.Serializer):
     bio = serializers.CharField(required=False, max_length=500, allow_blank=True)
     skills = serializers.ListField(child=serializers.CharField(), required=False)
     profile_picture = serializers.CharField(required=False, allow_blank=True)  # Now accepts Cloudinary URLs
-    subscription_plan = serializers.ChoiceField(choices=[
-        ('free', 'Free'),
-        ('seeker_29', 'Seeker 29'),
-        ('recruiter_99', 'Recruiter 99'),
-    ], required=False)
     
     def validate_profile_picture(self, value):
         """Validate profile picture by downloading and moderating it"""
@@ -293,9 +321,7 @@ class UpdateProfileSerializer(serializers.Serializer):
         # Get or create user profile
         profile, created = UserProfile.objects.get_or_create(user=user)
         
-        # Update profile fields
-        if 'subscription_plan' in validated_data:
-            profile.subscription_plan = validated_data['subscription_plan']
+        # Update profile fields (subscription_plan is managed exclusively via Razorpay payments/webhooks)
         if 'bio' in validated_data:
             profile.bio = validated_data['bio']
         if 'skills' in validated_data:
@@ -572,4 +598,33 @@ class MessageCreateSerializer(serializers.ModelSerializer):
         print(f"[CHAT] Content: {message.content[:50]}...")
         
         return message
+
+
+class ReportSerializer(serializers.ModelSerializer):
+    reporter_username = serializers.ReadOnlyField(source='reporter.username')
+
+    class Meta:
+        model = Report
+        fields = [
+            'id', 'reporter', 'reporter_username', 'reason', 'description',
+            'status', 'content_type', 'reported_user', 'reported_job',
+            'reported_message', 'created_at', 'updated_at'
+        ]
+        read_only_fields = ['id', 'reporter', 'reporter_username', 'status', 'created_at', 'updated_at']
+
+    def validate(self, data):
+        content_type = data.get('content_type')
+        reported_user = data.get('reported_user')
+        reported_job = data.get('reported_job')
+        reported_message = data.get('reported_message')
+
+        if content_type == 'user' and not reported_user:
+            raise serializers.ValidationError({"reported_user": "reported_user is required when content_type is 'user'."})
+        elif content_type == 'job' and not reported_job:
+            raise serializers.ValidationError({"reported_job": "reported_job is required when content_type is 'job'."})
+        elif content_type == 'message' and not reported_message:
+            raise serializers.ValidationError({"reported_message": "reported_message is required when content_type is 'message'."})
+
+        return data
+
 

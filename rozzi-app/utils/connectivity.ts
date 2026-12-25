@@ -1,4 +1,4 @@
-import { getBackendURL, getIPsToTry, ENV_CONFIG } from './env';
+import { getBackendURL, getBackendBaseURL, getIPsToTry, ENV_CONFIG } from './env';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Store the working URL in memory to avoid constant lookups
@@ -28,6 +28,13 @@ export const findWorkingBackendURL = async (): Promise<string | null> => {
 
 // Internal scan logic (only one runs at a time thanks to the mutex above)
 const _doFindWorkingBackendURL = async (): Promise<string | null> => {
+  const configuredBaseURL = getBackendBaseURL();
+  // Never scan local LAN/emulator HTTP IPs in production builds or when live backend is forced
+  if (!__DEV__ || configuredBaseURL.startsWith('https://')) {
+    cachedWorkingURL = configuredBaseURL;
+    return configuredBaseURL;
+  }
+
   // 1. Check in-memory cache first
   if (cachedWorkingURL) return cachedWorkingURL;
 
@@ -109,6 +116,11 @@ const checkEndpoint = async (baseURL: string): Promise<boolean> => {
 // Get the current working backend URL (or default if none found yet)
 // Uses in-memory cache when available to avoid triggering scans on every request
 export const getWorkingBackendURL = async (): Promise<string> => {
+  const configuredBaseURL = getBackendBaseURL();
+  if (!__DEV__ || configuredBaseURL.startsWith('https://')) {
+    return `${configuredBaseURL}/api`;
+  }
+
   // Fast path: return cached URL without scanning
   if (cachedWorkingURL) {
     return `${cachedWorkingURL}/api`;

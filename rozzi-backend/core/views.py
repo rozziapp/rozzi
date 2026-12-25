@@ -7,7 +7,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.contrib.auth.models import User
 from django.db.models import Q
-from .models import Job, JobApplication, UserProfile, IDCard, ResumeFile, Follow, Notification, Block, HireRequest, Conversation, Message, DeviceToken
+from .models import Job, JobApplication, UserProfile, IDCard, ResumeFile, Follow, Notification, Block, HireRequest, Conversation, Message, DeviceToken, Report
 
 def get_user_by_id_or_username(user_id):
     """Helper to retrieve a user object by ID or username"""
@@ -61,6 +61,7 @@ from .serializers import (
     ResumeFileSerializer, 
     ResumeFileCreateSerializer,
     UserSerializer, 
+    PublicUserSerializer,
     UpdateProfileSerializer,
     IDCardCreateUpdateSerializer,
     FollowSerializer, 
@@ -73,7 +74,8 @@ from .serializers import (
     ConversationSerializer,
     MessageCreateSerializer,
     GoogleAuthSerializer,
-    SetUsernameSerializer
+    SetUsernameSerializer,
+    ReportSerializer
 )
 from django.utils import timezone
 from datetime import timedelta
@@ -86,13 +88,14 @@ from django.http import Http404
 from django.conf import settings
 from core.utils.moderation import moderate_image
 
-# Configure Cloudinary
-cloudinary.config(
-    cloud_name='dnr1qtmyf',
-    api_key='571633454864952',
-    api_secret='rJ4MBW5XahGzXshlhvaYTSRJVEw',
-    secure=True
-)
+# Configure Cloudinary from Django settings (environment variables)
+if settings.CLOUDINARY_STORAGE.get('CLOUD_NAME') and settings.CLOUDINARY_STORAGE.get('API_KEY'):
+    cloudinary.config(
+        cloud_name=settings.CLOUDINARY_STORAGE['CLOUD_NAME'],
+        api_key=settings.CLOUDINARY_STORAGE['API_KEY'],
+        api_secret=settings.CLOUDINARY_STORAGE['API_SECRET'],
+        secure=True
+    )
 
 # Authentication Views
 # Authentication Views
@@ -264,6 +267,29 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
         except Exception as e:
             print(f"Error auto-syncing subscription: {e}")
         return user
+
+class DeleteAccountView(APIView):
+    """
+    Permanently delete the authenticated user's account and associated data.
+    Cancels any active Razorpay subscriptions best-effort before deleting the user.
+    """
+    permission_classes = (permissions.IsAuthenticated,)
+
+    def delete(self, request):
+        user = request.user
+        try:
+            from payments.models import Subscription
+            from payments.services import cancel_razorpay_subscription
+
+            active_subs = Subscription.objects.filter(user=user).exclude(status__in=['cancelled', 'expired'])
+            for sub in active_subs:
+                cancel_razorpay_subscription(sub.razorpay_subscription_id, cancel_at_cycle_end=0)
+        except Exception as e:
+            print(f"Error cancelling subscriptions during account deletion: {e}")
+
+        user.delete()
+        return Response({'message': 'Account deleted successfully'}, status=status.HTTP_200_OK)
+
 
 class SetUsernameView(APIView):
     """
@@ -1411,10 +1437,10 @@ def health_check(request):
 # User Profile and Follow Views
 class UserProfileDetailView(generics.RetrieveAPIView):
     """
-    Get detailed profile of a specific user
+    Get detailed profile of a specific user (public-safe fields only)
     """
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = UserSerializer
+    serializer_class = PublicUserSerializer
     
     def get_object(self):
         user_id = self.kwargs.get('user_id')
@@ -1436,10 +1462,10 @@ class UserProfileDetailView(generics.RetrieveAPIView):
 
 class UserSearchView(generics.ListAPIView):
     """
-    Search for users by username, first name, or last name
+    Search for users by username, first name, or last name (public-safe fields only)
     """
     permission_classes = [permissions.IsAuthenticated]
-    serializer_class = UserSerializer
+    serializer_class = PublicUserSerializer
     
     def get_queryset(self):
         query = self.request.query_params.get('q', '')
@@ -1785,6 +1811,17 @@ class NotificationMarkAllReadView(generics.UpdateAPIView):
     def update(self, request, *args, **kwargs):
         Notification.objects.filter(recipient=request.user, read=False).update(read=True)
         return Response({'message': 'All notifications marked as read'})
+
+
+class NotificationClearAllView(APIView):
+    """
+    Delete all notifications for the current user
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def delete(self, request):
+        Notification.objects.filter(recipient=request.user).delete()
+        return Response({'message': 'All notifications cleared'}, status=status.HTTP_200_OK)
 
 
 class CheckUsernameView(APIView):
@@ -2185,5 +2222,36 @@ class DeviceTokenUnregisterView(APIView):
             
         DeviceToken.objects.filter(user=request.user, token=token).delete()
         return Response({'message': 'Device token unregistered successfully'}, status=status.HTTP_200_OK)
+
+
+class ReportCreateView(generics.CreateAPIView):
+    """API endpoint for authenticated users to file a report"""
+    serializer_class = ReportSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        content_type = serializer.validated_data.get('content_type')
+        reported_user = serializer.validated_data.get('reported_user')
+        reported_job = serializer.validated_data.get('reported_job')
+        reported_message = serializer.validated_data.get('reported_message')
+
+        # Check for duplicate pending/reviewing report from the same user on the same entity
+        existing_report = Report.objects.filter(
+            reporter=user,
+            content_type=content_type,
+            reported_user=reported_user,
+            reported_job=reported_job,
+            reported_message=reported_message,
+            status__in=['pending', 'reviewing']
+        ).first()
+
+        if existing_report:
+            raise serializers.ValidationError({
+                "detail": "You have already submitted a report for this item that is currently under review."
+            })
+
+        serializer.save(reporter=user)
+
 
 

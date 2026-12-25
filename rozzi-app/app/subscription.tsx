@@ -651,7 +651,7 @@ export default function SubscriptionScreen() {
           
           <View style={styles.faqItem}>
             <Text style={styles.faqQuestion}>What happens when I cancel?</Text>
-            <Text style={styles.faqAnswer}>Your premium benefits will stop immediately and you will be downgraded back to the Free plan with appropriate posting limits.</Text>
+            <Text style={styles.faqAnswer}>Auto-renewal stops immediately, and your premium benefits remain active until the end of your current billing cycle.</Text>
           </View>
         </View>
       </ScrollView>

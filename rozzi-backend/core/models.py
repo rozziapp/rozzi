@@ -77,6 +77,9 @@ class Job(models.Model):
     # Status and metadata
     status = models.CharField(max_length=50, choices=[
         ('Open', 'Open'),
+        ('Pending Review', 'Pending Review'),
+        ('Suspended', 'Suspended'),
+        ('Rejected', 'Rejected'),
         ('Closed', 'Closed'),
         ('Draft', 'Draft'),
     ], default='Open', db_index=True)
@@ -814,4 +817,50 @@ class DeviceToken(models.Model):
 
     def __str__(self):
         return f"{self.user.username} - {self.token[:20]}"
+
+
+class Report(models.Model):
+    REPORT_REASONS = [
+        ('spam', 'Spam'),
+        ('inappropriate', 'Inappropriate Content'),
+        ('harassment', 'Harassment'),
+        ('fraud', 'Fraud / Scam'),
+        ('other', 'Other'),
+    ]
+    REPORT_STATUS = [
+        ('pending', 'Pending Review'),
+        ('reviewing', 'Under Review'),
+        ('resolved', 'Resolved'),
+        ('dismissed', 'Dismissed'),
+    ]
+    CONTENT_TYPES = [
+        ('user', 'User'),
+        ('job', 'Job'),
+        ('message', 'Message'),
+    ]
+
+    reporter = models.ForeignKey(User, on_delete=models.CASCADE, related_name='filed_reports')
+    reason = models.CharField(max_length=50, choices=REPORT_REASONS)
+    description = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=REPORT_STATUS, default='pending')
+
+    # Generic target (report a user, a job, or a message)
+    content_type = models.CharField(max_length=20, choices=CONTENT_TYPES)
+    reported_user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name='reports_against')
+    reported_job = models.ForeignKey(Job, on_delete=models.CASCADE, null=True, blank=True, related_name='reports')
+    reported_message = models.ForeignKey(Message, on_delete=models.CASCADE, null=True, blank=True, related_name='reports')
+
+    # Moderation
+    moderator = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='moderated_reports')
+    moderator_notes = models.TextField(blank=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"Report #{self.id} ({self.content_type} - {self.reason}) by {self.reporter.username}"
 

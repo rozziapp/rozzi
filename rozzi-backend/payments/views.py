@@ -116,7 +116,7 @@ class CancelSubscriptionView(APIView):
             subscription.status = 'cancelled'
             
             # Keep subscription active locally until the current cycle expires
-            is_valid_period = subscription.current_end and timezone.now() < subscription.current_end
+            is_valid_period = bool(subscription.current_end and timezone.now() < subscription.current_end)
             subscription.is_active = is_valid_period
             subscription.save()
             
@@ -263,7 +263,7 @@ class RazorpayWebhookView(APIView):
                 current_end_ts = subscription_payload.get('current_end')
                 current_end_dt = timestamp_to_datetime(current_end_ts) if current_end_ts else sub.current_end
                 
-                is_valid_period = current_end_dt and timezone.now() < current_end_dt
+                is_valid_period = bool(current_end_dt and timezone.now() < current_end_dt)
                 sub.is_active = is_valid_period
                 if current_end_dt:
                     sub.current_end = current_end_dt

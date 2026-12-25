@@ -9,6 +9,7 @@ import {
   Alert,
   ActivityIndicator,
   BackHandler,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useCustomFonts } from '@/hooks/fonts';
@@ -114,7 +115,11 @@ export default function LoginScreen() {
       <View style={styles.content}>
         <View style={styles.header}>
           <View style={styles.logoContainer}>
-            <Ionicons name="briefcase" size={48} color="#6b46c1" />
+            <Image
+              source={require('@/assets/images/splash-icon.png')}
+              style={{ width: 80, height: 80 }}
+              resizeMode="contain"
+            />
           </View>
           <Text style={styles.title}>Welcome To Rozzi</Text>
           <Text style={styles.subtitle}>Sign in to continue</Text>
@@ -186,8 +191,8 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#B0AAD9' },
   content: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
-  header: { alignItems: 'center', marginBottom: 48 },
-  logoContainer: { backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 24, padding: 20, marginBottom: 24, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 12, elevation: 6 },
+  header: { alignItems: 'center', marginBottom: 36 },
+  logoContainer: { marginBottom: 16, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 28, fontWeight: '700', color: '#111827', marginBottom: 8 },
   subtitle: { fontSize: 16, color: '#6b7280' },
   googleButton: { flexDirection: 'row', backgroundColor: '#DB4437', borderRadius: 12, paddingVertical: 16, paddingHorizontal: 32, alignItems: 'center', width: '100%', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 4, elevation: 4 },

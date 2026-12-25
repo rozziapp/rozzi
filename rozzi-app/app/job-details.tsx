@@ -26,11 +26,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import {
-  getCurrentSubscriptionFeatures,
-  hasFeatureAccess,
-  getCurrentSubscriptionPlan,
+  getSubscriptionFeatures,
   getUpgradeMessage,
-  getPlanDisplayName
 } from '@/utils/subscription';
 
 // Interface for job data
@@ -211,9 +208,9 @@ export default function JobDetailsScreen() {
   const [hasShortlisted, setHasShortlisted] = useState(false);
   const [resumeFileStatus, setResumeFileStatus] = useState<{ [key: string]: 'accessible' | 'inaccessible' | 'checking' }>({});
 
-  // Get subscription features
-  const subscriptionFeatures = getCurrentSubscriptionFeatures();
-  const currentPlan = getCurrentSubscriptionPlan();
+  // Get subscription features from authenticated user's real backend profile
+  const currentPlan = user?.profile?.subscription_plan || 'free';
+  const subscriptionFeatures = getSubscriptionFeatures(currentPlan);
 
   // Handle back button
   useBackHandler({
@@ -1118,9 +1115,9 @@ export default function JobDetailsScreen() {
       return;
     }
 
-    // Allow shortlisting if user has Pro plan OR if they already have shortlisted applicants
+    // Allow shortlisting if user has Recruiter 99 plan OR if they already have shortlisted applicants
     if (!subscriptionFeatures.canSelectMultipleApplicants && !hasShortlisted) {
-      Alert.alert('Upgrade Required', 'You need a Pro plan to shortlist multiple applicants.');
+      Alert.alert('Upgrade Required', 'You need the Recruiter 99 plan to shortlist multiple applicants.');
       return;
     }
 

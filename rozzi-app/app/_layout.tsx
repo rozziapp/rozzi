@@ -2,8 +2,8 @@ import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native
 import { useCustomFonts } from '@/hooks/fonts';
 import { Stack, router, usePathname, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { BackHandler, Platform, LogBox, View, ActivityIndicator, Text, Modal, TouchableOpacity, StyleSheet } from 'react-native';
-import { useEffect, useState } from 'react';
+import { BackHandler, Platform, LogBox, View, ActivityIndicator, Text, Modal, TouchableOpacity, StyleSheet, Image, Animated } from 'react-native';
+import { useEffect, useState, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import 'react-native-reanimated';
 
@@ -45,6 +45,83 @@ LogBox.ignoreLogs([
   'textShadow',
 ]);
 
+// ─── Modern Branded Startup Screen ──────────────────────────────────
+function BrandSplashScreen() {
+  const { colors } = useAppTheme();
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const fadeAnim = useRef(new Animated.Value(0.7)).current;
+
+  useEffect(() => {
+    // Subtle breathing animation for a living, premium startup experience
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.parallel([
+          Animated.timing(pulseAnim, {
+            toValue: 1.05,
+            duration: 1100,
+            useNativeDriver: true,
+          }),
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 1100,
+            useNativeDriver: true,
+          }),
+        ]),
+        Animated.parallel([
+          Animated.timing(pulseAnim, {
+            toValue: 1,
+            duration: 1100,
+            useNativeDriver: true,
+          }),
+          Animated.timing(fadeAnim, {
+            toValue: 0.75,
+            duration: 1100,
+            useNativeDriver: true,
+          }),
+        ]),
+      ])
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, [pulseAnim, fadeAnim]);
+
+  return (
+    <View style={[splashStyles.container, { backgroundColor: colors.brandBackground }]}>
+      <View style={splashStyles.content}>
+        <Animated.View
+          style={[
+            splashStyles.logoContainer,
+            {
+              transform: [{ scale: pulseAnim }],
+              opacity: fadeAnim,
+            },
+          ]}
+        >
+          <Image
+            source={require('@/assets/images/splash-icon.png')}
+            style={splashStyles.logoImage}
+            resizeMode="contain"
+          />
+        </Animated.View>
+
+        <Text style={[splashStyles.title, { color: colors.text }]}>Rozzi</Text>
+
+        <Text style={[splashStyles.subtitle, { color: colors.textSecondary }]}>
+          Find Jobs & Hire Instantly
+        </Text>
+
+        <ActivityIndicator size="small" color={colors.primary} style={splashStyles.indicator} />
+      </View>
+
+      <View style={splashStyles.footer}>
+        <Text style={[splashStyles.footerText, { color: colors.textSecondary }]}>
+          Empowering Local Opportunities
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 // ─── Auth Gate Component ───────────────────────────────────────────────
 // This prevents ANY protected screen from rendering before auth is resolved.
 // Without this, expo-router immediately renders (tabs)/index which fires
@@ -52,7 +129,6 @@ LogBox.ignoreLogs([
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading, user } = useAuth();
   const segments = useSegments();
-  const { colors, colorScheme } = useAppTheme();
 
   useEffect(() => {
     if (isLoading) return; // Still checking auth — do nothing yet
@@ -66,49 +142,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }, [isAuthenticated, isLoading, user, segments]);
 
-  // While auth is loading, show a branded splash screen
+  // While auth is loading, show the modern branded splash screen
   if (isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.brandBackground, justifyContent: 'center', alignItems: 'center' }}>
-        <View style={{
-          width: 80,
-          height: 80,
-          borderRadius: 40,
-          backgroundColor: colorScheme === 'dark' ? 'rgba(167, 139, 250, 0.15)' : 'rgba(107, 70, 193, 0.08)',
-          justifyContent: 'center',
-          alignItems: 'center',
-          marginBottom: 24,
-        }}>
-          <Ionicons 
-            name="briefcase-outline" 
-            size={38} 
-            color={colors.primary} 
-          />
-        </View>
-        
-        <Text style={{ 
-          color: colors.text, 
-          fontSize: 26, 
-          fontFamily: 'Outfit-Bold',
-          marginBottom: 8,
-          textAlign: 'center',
-        }}>
-          Rozzi
-        </Text>
-        
-        <Text style={{ 
-          color: colors.textSecondary, 
-          fontSize: 14, 
-          fontFamily: 'Outfit-Medium',
-          textAlign: 'center',
-          marginBottom: 24,
-        }}>
-          Getting things ready...
-        </Text>
-        
-        <ActivityIndicator size="small" color={colors.primary} />
-      </View>
-    );
+    return <BrandSplashScreen />;
   }
 
   return <>{children}</>;
@@ -504,3 +540,54 @@ const alertStyles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+
+const splashStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 48,
+  },
+  content: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  logoContainer: {
+    width: 100,
+    height: 100,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  logoImage: {
+    width: 100,
+    height: 100,
+  },
+  title: {
+    fontSize: 30,
+    fontFamily: 'Outfit-Bold',
+    letterSpacing: 0.5,
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  subtitle: {
+    fontSize: 14,
+    fontFamily: 'Outfit-Medium',
+    textAlign: 'center',
+    marginBottom: 28,
+  },
+  indicator: {
+    marginTop: 8,
+  },
+  footer: {
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  footerText: {
+    fontSize: 12,
+    fontFamily: 'Outfit-Regular',
+    letterSpacing: 0.4,
+  },
+});
+

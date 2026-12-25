@@ -99,8 +99,12 @@ CSRF_TRUSTED_ORIGINS = [
     "http://localhost:8000",
     "http://127.0.0.1:8000",
 ]
+CSRF_TRUSTED_ORIGINS_ENV = config('CSRF_TRUSTED_ORIGINS', default='')
+if CSRF_TRUSTED_ORIGINS_ENV:
+    CSRF_TRUSTED_ORIGINS.extend([origin.strip() for origin in CSRF_TRUSTED_ORIGINS_ENV.split(',') if origin.strip()])
 if RENDER_EXTERNAL_HOSTNAME:
     CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
+CSRF_TRUSTED_ORIGINS = sorted(list(set(CSRF_TRUSTED_ORIGINS)))
 
 print(f"[Settings] Django ALLOWED_HOSTS configured for: {ALLOWED_HOSTS}")
 
@@ -114,6 +118,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.humanize',
     'cloudinary_storage',  # Must come before django.contrib.staticfiles
     'rest_framework',
     'rest_framework_simplejwt',
@@ -251,8 +256,13 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Media files configuration - Cloudinary handles media storage
-MEDIA_URL = 'https://res.cloudinary.com/dnr1qtmyf/media/'
+# Cloudinary configuration (set via environment variables)
+CLOUDINARY_CLOUD_NAME = config('CLOUDINARY_CLOUD_NAME', default='')
+CLOUDINARY_API_KEY = config('CLOUDINARY_API_KEY', default='')
+CLOUDINARY_API_SECRET = config('CLOUDINARY_API_SECRET', default='')
+
+# Media files configuration - Cloudinary handles media storage when configured
+MEDIA_URL = f'https://res.cloudinary.com/{CLOUDINARY_CLOUD_NAME}/media/' if CLOUDINARY_CLOUD_NAME else '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'  # Fallback for development
 
 # Default primary key field type
@@ -362,17 +372,15 @@ if not DEBUG:
     
     # CORS for production
     CORS_ALLOW_ALL_ORIGINS = False
-    CORS_ALLOWED_ORIGINS = [
-        # Add your production domain here
-        "https://your-domain.com",
-    ]
+    CORS_ALLOWED_ORIGINS_ENV = config('CORS_ALLOWED_ORIGINS', default='https://rozzi.vercel.app')
+    CORS_ALLOWED_ORIGINS = [origin.strip() for origin in CORS_ALLOWED_ORIGINS_ENV.split(',') if origin.strip()]
 
 
 # Cloudinary configuration
 CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': 'dnr1qtmyf',
-    'API_KEY': '571633454864952',
-    'API_SECRET': 'rJ4MBW5XahGzXshlhvaYTSRJVEw',
+    'CLOUD_NAME': CLOUDINARY_CLOUD_NAME,
+    'API_KEY': CLOUDINARY_API_KEY,
+    'API_SECRET': CLOUDINARY_API_SECRET,
     'STATIC_TAG': 'static',
     'MEDIA_TAG': 'media',
     'INVALID_VIDEO_ERROR_MESSAGE': 'Please upload a valid video file.',
@@ -386,21 +394,32 @@ CLOUDINARY_STORAGE = {
 
 # Cloudinary Admin API configuration (for cleanup operations)
 CLOUDINARY_CONFIG = {
-    'cloud_name': 'dnr1qtmyf',
-    'api_key': '571633454864952',
-    'api_secret': 'rJ4MBW5XahGzXshlhvaYTSRJVEw',
+    'cloud_name': CLOUDINARY_CLOUD_NAME,
+    'api_key': CLOUDINARY_API_KEY,
+    'api_secret': CLOUDINARY_API_SECRET,
     'secure': True
 }
 
-# File storage configuration
-if DEBUG:
-    # Development: Use Cloudinary for media, local for static
-    DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
-    STATICFILES_STORAGE = 'django.contrib.staticfiles.storage.StaticFilesStorage'
-else:
-    # Production: Use Cloudinary for both media and static
-    DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
-    STATICFILES_STORAGE = 'cloudinary_storage.storage.StaticHashedCloudinaryStorage'
+# File storage configuration (Django 5.2+ STORAGES)
+_has_cloudinary = bool(CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET)
+try:
+    import whitenoise  # noqa: F401
+    _has_whitenoise = True
+except ImportError:
+    _has_whitenoise = False
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage'
+        if _has_cloudinary
+        else 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        if (not DEBUG and _has_whitenoise)
+        else 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+}
 
 # Razorpay Configuration
 from decouple import config

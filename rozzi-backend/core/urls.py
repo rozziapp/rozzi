@@ -16,6 +16,7 @@ from .views import (
     UserJobPreferencesView,
     job_statistics,
     UserProfileView,
+    DeleteAccountView,
     IDCardListView,
     IDCardDetailView,
     PhotoUploadView,
@@ -41,6 +42,7 @@ from .views import (
     NotificationListView,
     NotificationDetailView,
     NotificationMarkAllReadView,
+    NotificationClearAllView,
     GoogleAuthView,
     SetUsernameView,
     CheckUsernameView,
@@ -52,7 +54,8 @@ from .views import (
     MarkMessagesReadView,
     CanSendMessageView,
     DeviceTokenRegisterView,
-    DeviceTokenUnregisterView
+    DeviceTokenUnregisterView,
+    ReportCreateView
 )
 
 urlpatterns = [
@@ -64,6 +67,7 @@ urlpatterns = [
     path('auth/set-username/', SetUsernameView.as_view(), name='set_username'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('me/', UserProfileView.as_view(), name='user_profile'),
+    path('me/delete/', DeleteAccountView.as_view(), name='delete-account'),
     path('me/subscription/', UserSubscriptionDetailView.as_view(), name='me-subscription'),
     
     # ID Card endpoints
@@ -115,6 +119,7 @@ urlpatterns = [
     path('notifications/', NotificationListView.as_view(), name='notification-list'),
     path('notifications/<int:pk>/', NotificationDetailView.as_view(), name='notification-detail'),
     path('notifications/mark-all-read/', NotificationMarkAllReadView.as_view(), name='notification-mark-all-read'),
+    path('notifications/clear-all/', NotificationClearAllView.as_view(), name='notification-clear-all'),
     path('notifications/register-device/', DeviceTokenRegisterView.as_view(), name='device-register'),
     path('notifications/unregister-device/', DeviceTokenUnregisterView.as_view(), name='device-unregister'),
     
@@ -129,4 +134,8 @@ urlpatterns = [
     path('conversations/create/', ConversationCreateView.as_view(), name='conversation-create'),
     path('messages/send/', MessageCreateView.as_view(), name='message-send'),
     path('users/<str:user_id>/can-send-message/', CanSendMessageView.as_view(), name='can-send-message'),
+    
+    # Reports / Moderation endpoint
+    path('reports/', ReportCreateView.as_view(), name='report-create'),
 ]
+

@@ -21,6 +21,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useNotifications } from '@/contexts/NotificationContext';
 import { useAppTheme, ThemeType } from '@/contexts/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import API from '@/utils/api';
 const { width } = Dimensions.get('window');
 
 interface SettingItem {
@@ -113,6 +114,51 @@ export default function SettingsScreen() {
   };
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
+
+  const handleDeleteAccount = () => {
+    if (isDeletingAccount) return;
+
+    Alert.alert(
+      'Delete Account',
+      'This will permanently delete your account, profile, job posts, applications, and uploaded files. This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Account',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Confirm Permanent Deletion',
+              'Are you absolutely sure? All your data and active subscriptions will be permanently removed.',
+              [
+                { text: 'Keep Account', style: 'cancel' },
+                {
+                  text: 'Yes, Delete Permanently',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      setIsDeletingAccount(true);
+                      await API.delete('/me/delete/');
+                      await logout();
+                    } catch (error: any) {
+                      console.error('Error deleting account:', error);
+                      Alert.alert(
+                        'Deletion Failed',
+                        error.response?.data?.error || 'Could not delete your account right now. Please try again.'
+                      );
+                    } finally {
+                      setIsDeletingAccount(false);
+                    }
+                  }
+                }
+              ]
+            );
+          }
+        }
+      ]
+    );
+  };
 
   const handleLogout = () => {
     // Prevent multiple logout attempts
@@ -140,6 +186,22 @@ export default function SettingsScreen() {
 
 
   const allSettings: SettingSection[] = [
+    {
+      id: 'account',
+      title: 'Account',
+      icon: 'person-circle-outline',
+      items: [
+        {
+          id: 'delete-account',
+          title: isDeletingAccount ? 'Deleting Account...' : 'Delete Account',
+          subtitle: 'Permanently delete your account and all data',
+          icon: 'trash-outline',
+          type: 'action',
+          color: '#ef4444',
+          onPress: handleDeleteAccount,
+        },
+      ],
+    },
     {
       id: 'notifications',
       title: 'Notifications',

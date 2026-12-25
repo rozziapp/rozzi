@@ -130,13 +130,8 @@ This bug report was submitted through the Rozzi app.
       } else {
         Alert.alert(
           'Email App Not Found',
-          'Please copy our email address and send us the bug report:\n\nrozzijobs@gmail.com',
-          [
-            { text: 'Copy Email', onPress: () => {
-              Alert.alert('Email Copied', 'rozzijobs@gmail.com has been copied to your clipboard.');
-            }},
-            { text: 'Cancel', style: 'cancel' }
-          ]
+          'No email app was found on this device. Please send your bug report to:\n\nrozzijobs@gmail.com',
+          [{ text: 'OK' }]
         );
       }
     });
