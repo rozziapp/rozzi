@@ -68,6 +68,7 @@ __pycache__/
 
 # Virtual environment
 venv/
+.venv/
 env/
 
 # Django specific
@@ -77,12 +78,19 @@ staticfiles/
 media/
 static/
 tmp/
+celerybeat-schedule*
+.pytest_cache/
 
 # Environment secrets
 .env
+.env.*
+!.env.example
 *.env
+settings.ini
 secrets.json
 credentials.json
+*.pem
+*.key
 
 # VS Code
 .vscode/

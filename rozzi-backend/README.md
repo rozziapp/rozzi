@@ -1,167 +1,156 @@
-# Rozzi Backend - Django API
+# Rozzi Backend — Django REST Framework API
 
-This is the Django backend for the Rozzi job platform mobile app.
+Django 5.2 + Django REST Framework backend for the **Rozzi** job marketplace platform.  
+Configured to be **cloud-provider independent**, **Docker-friendly**, **PostgreSQL-backed**, and **environment-variable driven** (suitable for OCI, AWS, or any Linux container host).
 
-## 🚀 Quick Start
+---
 
-### Prerequisites
-- Python 3.8+
-- pip
-- Django 5.2+
-- Django REST Framework
-- django-cors-headers
+## Project Structure
 
-### Installation
-
-1. **Clone the repository and navigate to backend**
-   ```bash
-   cd rozzi-backend
-   ```
-
-2. **Install dependencies**
-   ```bash
-   pip install django djangorestframework django-cors-headers
-   ```
-
-3. **Run migrations**
-   ```bash
-   python manage.py makemigrations
-   python manage.py migrate
-   ```
-
-4. **Create superuser (optional)**
-   ```bash
-   python manage.py createsuperuser
-   ```
-
-5. **Start the development server**
-   ```bash
-   python manage.py runserver 0.0.0.0:8000
-   ```
-
-The API will be available at `http://localhost:8000/api/`
-
-## 📊 API Endpoints
-
-### Jobs
-- `GET /api/jobs/` - List all jobs
-- `POST /api/jobs/` - Create a new job
-- `GET /api/jobs/{id}/` - Get job details
-- `PUT /api/jobs/{id}/` - Update job
-- `DELETE /api/jobs/{id}/` - Delete job
-
-### Job Applications
-- `POST /api/jobs/{job_id}/apply/` - Apply to a job
-- `GET /api/applications/` - List user's applications
-
-### User-specific
-- `GET /api/jobs/my-posts/` - List jobs posted by current user
-- `GET /api/statistics/` - Get job statistics for current user
-
-## 🗄️ Database Models
-
-### Job Model
-```python
-class Job(models.Model):
-    title = models.CharField(max_length=200)
-    description = models.TextField()
-    salary_min = models.IntegerField(null=True, blank=True)
-    salary_max = models.IntegerField(null=True, blank=True)
-    location = models.CharField(max_length=200)
-    job_type = models.CharField(max_length=50)  # Full-time, Part-time, etc.
-    category = models.CharField(max_length=100)  # Technology, Delivery, etc.
-    sector = models.CharField(max_length=50)  # Local, Professional
-    experience_level = models.CharField(max_length=50)
-    deadline = models.CharField(max_length=50)
-    shift_timing = models.CharField(max_length=50)
-    state = models.CharField(max_length=100)
-    city = models.CharField(max_length=100)
-    address = models.TextField()
-    pincode = models.CharField(max_length=10)
-    skills = models.JSONField(default=list)
-    custom_fields = models.JSONField(default=list)
-    status = models.CharField(max_length=50)  # Open, Closed, Draft
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-    applicants_count = models.IntegerField(default=0)
-    is_remote = models.BooleanField(default=False)
+```text
+rozzi-backend/
+├── backend/
+│   ├── settings.py      # Environment-driven Django settings (PostgreSQL / SQLite dev fallback, JWT, CORS, WhiteNoise, STORAGES)
+│   ├── urls.py          # /admin/, /api/, /api/payments/
+│   ├── wsgi.py          # WSGI entrypoint (Gunicorn)
+│   ├── asgi.py          # ASGI entrypoint
+│   └── celery.py        # Celery configuration (eager mode by default)
+├── core/
+│   ├── models.py        # UserProfile, Job, JobApplication, HireRequest, IDCard, ResumeFile, Conversation, Message, Notification, DeviceToken, Follow, Block, Report
+│   ├── serializers.py   # Private UserSerializer & public-safe PublicUserSerializer
+│   ├── views.py         # REST API endpoints + /api/health/ & /api/health/db/
+│   ├── admin.py         # Django Admin + moderation actions
+│   ├── management/commands/setup_admin_groups.py
+│   └── utils/           # Cloudinary cleanup, moderation, Expo push notifications
+├── payments/
+│   ├── models.py        # RazorpayPlanMapping, Subscription, PaymentLog
+│   ├── services.py      # Razorpay subscription & sync helpers
+│   ├── views.py         # Create/Cancel/Detail & Razorpay webhook
+│   └── admin.py         # Read-only billing & payment inspection
+├── .env.example         # Environment variables template (no real secrets)
+├── requirements.txt     # Production & development Python dependencies
+└── manage.py
 ```
 
-### JobApplication Model
-```python
-class JobApplication(models.Model):
-    job = models.ForeignKey(Job, on_delete=models.CASCADE)
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
-    applied_date = models.DateTimeField(auto_now_add=True)
-    status = models.CharField(max_length=50)  # Pending, Under Review, etc.
-    cover_letter = models.TextField(blank=True, null=True)
-```
+---
 
-## 🔧 Configuration
+## Local Setup
 
-### Settings
-- **DEBUG**: True (development)
-- **ALLOWED_HOSTS**: ['localhost', '127.0.0.1', '10.148.104.119']
-- **CORS**: Enabled for development
-- **Database**: SQLite (development)
+### 1. Create and Activate a Virtual Environment
 
-### CORS Configuration
-```python
-CORS_ALLOW_ALL_ORIGINS = True  # Development only
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:8081",
-    "http://127.0.0.1:8081",
-    "http://localhost:8082",
-    "http://127.0.0.1:8082",
-]
-```
-
-## 🧪 Testing
-
-### Test API endpoints
 ```bash
-# List jobs
-curl http://localhost:8000/api/jobs/
-
-# Create a job (requires authentication)
-curl -X POST http://localhost:8000/api/jobs/ \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "React Native Developer",
-    "description": "Looking for an experienced React Native developer",
-    "salary_min": 800000,
-    "salary_max": 1200000,
-    "location": "Mumbai, India",
-    "job_type": "Full-time",
-    "category": "Technology",
-    "sector": "Professional"
-  }'
+cd rozzi-backend
+python -m venv .venv
 ```
 
-## 🔐 Authentication
+- **Windows (PowerShell):**
+  ```powershell
+  .\.venv\Scripts\Activate.ps1
+  ```
+- **Linux / macOS:**
+  ```bash
+  source .venv/bin/activate
+  ```
 
-Currently using Django's built-in authentication:
-- Session-based authentication
-- Basic authentication
-- User registration/login endpoints (to be implemented)
+### 2. Install Dependencies
 
-## 📝 Notes
+```bash
+pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-- The backend is configured for development
-- CORS is enabled for all origins (development only)
-- SQLite database is used for simplicity
-- User field in Job model is optional for now
-- All endpoints support filtering and search
+### 3. Configure Environment Variables
 
-## 🚀 Deployment
+Copy `.env.example` to `.env` (never commit `.env`):
 
-For production deployment:
-1. Set `DEBUG = False`
-2. Configure proper database (PostgreSQL recommended)
-3. Set up proper CORS origins
-4. Configure static files
-5. Set up proper authentication (JWT recommended)
-6. Use environment variables for sensitive data
+```bash
+cp .env.example .env
+```
+
+For quick local development, you can set `DEBUG=True` and omit `DATABASE_URL` to use the local SQLite fallback (`db.sqlite3`), or point `DATABASE_URL` to a local PostgreSQL instance.
+
+### 4. PostgreSQL Setup (Local or Production)
+
+1. Create a PostgreSQL database and user:
+   ```sql
+   CREATE DATABASE rozzi;
+   CREATE USER rozzi_user WITH PASSWORD 'strong_password';
+   GRANT ALL PRIVILEGES ON DATABASE rozzi TO rozzi_user;
+   ```
+2. Set `DATABASE_URL` in `.env`:
+   ```env
+   DATABASE_URL=postgresql://rozzi_user:strong_password@localhost:5432/rozzi
+   ```
+   *(For managed PostgreSQL on OCI or AWS RDS, append `?sslmode=require` as required by your provider.)*
+
+### 5. Run Migrations, Collect Static Files & Create Admin
+
+```bash
+python manage.py migrate
+python manage.py setup_admin_groups
+python manage.py createsuperuser
+```
+
+For production (`DEBUG=False`), collect static assets for WhiteNoise:
+
+```bash
+python manage.py collectstatic --noinput
+```
+
+### 6. Run the Server
+
+- **Local Development:**
+  ```bash
+  python manage.py runserver 0.0.0.0:8000
+  ```
+- **Production WSGI (Gunicorn):**
+  ```bash
+  gunicorn backend.wsgi:application --bind 0.0.0.0:8000 --workers 3
+  ```
+
+API root: `http://localhost:8000/api/`  
+Django Admin: `http://localhost:8000/admin/`
+
+---
+
+## Running Tests & Checks
+
+```bash
+python manage.py check
+python manage.py test
+```
+
+For production-readiness checks (with production env vars loaded):
+
+```bash
+python manage.py check --deploy
+```
+
+---
+
+## Health Endpoints
+
+| Endpoint | Method | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/api/health/` | `GET` | Public | Application liveness check. Always returns `200 OK` JSON when Django is running, even if the database is temporarily unreachable. |
+| `/api/health/db/` | `GET` | Public | Database readiness check (`SELECT 1`). Returns `200 OK` when connected or `503 Service Unavailable` when disconnected. |
+
+Example:
+
+```bash
+curl http://localhost:8000/api/health/
+curl http://localhost:8000/api/health/db/
+```
+
+---
+
+## Required Production Environment Variables
+
+See `.env.example` for the full list:
+
+- **Core:** `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`
+- **Database:** `DATABASE_URL`, `DB_CONN_MAX_AGE`
+- **Security (HTTPS behind load balancer/reverse proxy):** `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS`
+- **Storage:** `MEDIA_STORAGE_BACKEND` (`cloudinary` / `local` / future `s3`), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+- **Auth & Payments:** `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_PLAN_SEEKER_29`, `RAZORPAY_PLAN_RECRUITER_99`
+- **Optional Cache/Queue:** `REDIS_URL`, `CELERY_TASK_ALWAYS_EAGER`

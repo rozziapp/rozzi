@@ -39,6 +39,7 @@ from .views import (
     BlockStatusView,
     BlockedUsersView,
     health_check,
+    health_check_db,
     NotificationListView,
     NotificationDetailView,
     NotificationMarkAllReadView,
@@ -59,8 +60,9 @@ from .views import (
 )
 
 urlpatterns = [
-    # Health check endpoint
+    # Health check endpoints
     path('health/', health_check, name='health_check'),
+    path('health/db/', health_check_db, name='health_check_db'),
     
     # Authentication endpoints
     path('auth/google/', GoogleAuthView.as_view(), name='google_auth'),

@@ -394,8 +394,26 @@ class GoogleAndJWTRegressionTests(APITestCase):
         self.assertEqual(me_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(me_resp.data['email'], 'mobileuser@gmail.com')
 
-        # Health endpoint remains reachable
+        # Health endpoints remain reachable
         health_resp = self.client.get('/api/health/')
         self.assertEqual(health_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(health_resp.json()['status'], 'healthy')
+
+        db_health_resp = self.client.get('/api/health/db/')
+        self.assertEqual(db_health_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(db_health_resp.json()['database'], 'connected')
+
+    def test_health_endpoint_stays_up_if_db_fails(self):
+        from unittest.mock import patch
+
+        # Basic liveness endpoint does not depend on DB
+        resp = self.client.get('/api/health/')
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+
+        # DB readiness endpoint reports 503 when DB query fails
+        with patch('django.db.connection.cursor', side_effect=Exception('DB down')):
+            db_resp = self.client.get('/api/health/db/')
+        self.assertEqual(db_resp.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        self.assertEqual(db_resp.json()['database'], 'disconnected')
 
 

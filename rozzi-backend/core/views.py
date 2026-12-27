@@ -1421,18 +1421,42 @@ class HireRequestUpdateView(generics.UpdateAPIView):
         
         serializer.save()
 
-# Health Check View
+# Health Check Views
 @api_view(['GET'])
 @permission_classes([permissions.AllowAny])
 def health_check(request):
     """
-    Simple health check endpoint for connectivity testing
+    Lightweight application liveness endpoint (does not fail if DB is temporarily unavailable).
     """
     return Response({
         'status': 'healthy',
         'message': 'Backend is running',
         'timestamp': timezone.now().isoformat()
     }, status=status.HTTP_200_OK)
+
+
+@api_view(['GET'])
+@permission_classes([permissions.AllowAny])
+def health_check_db(request):
+    """
+    Database readiness endpoint verifying PostgreSQL/SQLite connectivity.
+    """
+    from django.db import connection
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+        return Response({
+            'status': 'healthy',
+            'database': 'connected',
+            'timestamp': timezone.now().isoformat()
+        }, status=status.HTTP_200_OK)
+    except Exception:
+        return Response({
+            'status': 'unhealthy',
+            'database': 'disconnected',
+            'timestamp': timezone.now().isoformat()
+        }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
 # User Profile and Follow Views
 class UserProfileDetailView(generics.RetrieveAPIView):
