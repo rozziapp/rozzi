@@ -20,13 +20,14 @@ from core.models import UserProfile, IDCard, ResumeFile, Job
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# Configure Cloudinary with Admin API access
-cloudinary.config(
-    cloud_name=settings.CLOUDINARY_STORAGE['CLOUD_NAME'],
-    api_key=settings.CLOUDINARY_STORAGE['API_KEY'],
-    api_secret=settings.CLOUDINARY_STORAGE['API_SECRET'],
-    secure=True
-)
+# Configure Cloudinary with Admin API access when credentials are present
+if settings.CLOUDINARY_STORAGE.get('CLOUD_NAME') and settings.CLOUDINARY_STORAGE.get('API_KEY'):
+    cloudinary.config(
+        cloud_name=settings.CLOUDINARY_STORAGE['CLOUD_NAME'],
+        api_key=settings.CLOUDINARY_STORAGE['API_KEY'],
+        api_secret=settings.CLOUDINARY_STORAGE['API_SECRET'],
+        secure=True
+    )
 
 
 class CloudinaryCleanupManager:

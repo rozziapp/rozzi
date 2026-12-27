@@ -1,0 +1,39 @@
+# Python / virtual environments
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+settings.ini
+*.pem
+*.key
+
+# Local database & generated assets
+db.sqlite3
+*.sqlite3
+*.db
+staticfiles/
+media/
+*.log
+
+# Git & editor files
+.git/
+.gitignore
+.vscode/
+celerybeat-schedule*
+
+# Local dev helper scripts & docs
+start-backend.bat
+start-backend.ps1
+startup.py
+clear_jobs.py
+clear_all_messages.py
+test_*.py
+*.md

@@ -1,7 +1,7 @@
 # Rozzi Backend — Django REST Framework API
 
-Django 5.2 + Django REST Framework backend for the **Rozzi** job marketplace platform.  
-Configured to be **cloud-provider independent**, **Docker-friendly**, **PostgreSQL-backed**, and **environment-variable driven** (suitable for OCI, AWS, or any Linux container host).
+Django + Django REST Framework backend for the **Rozzi** job marketplace platform.  
+Configured to be **cloud-provider independent**, **Docker-friendly (ARM64 & x86_64)**, **PostgreSQL-backed**, and **environment-variable driven** (suitable for OCI Ampere, AWS, or any Linux container host).
 
 ---
 
@@ -10,7 +10,7 @@ Configured to be **cloud-provider independent**, **Docker-friendly**, **PostgreS
 ```text
 rozzi-backend/
 ├── backend/
-│   ├── settings.py      # Environment-driven Django settings (PostgreSQL / SQLite dev fallback, JWT, CORS, WhiteNoise, STORAGES)
+│   ├── settings.py      # Environment-driven Django settings (PostgreSQL / SQLite dev fallback, JWT, CORS, WhiteNoise, STORAGES, Logging)
 │   ├── urls.py          # /admin/, /api/, /api/payments/
 │   ├── wsgi.py          # WSGI entrypoint (Gunicorn)
 │   ├── asgi.py          # ASGI entrypoint
@@ -27,6 +27,9 @@ rozzi-backend/
 │   ├── services.py      # Razorpay subscription & sync helpers
 │   ├── views.py         # Create/Cancel/Detail & Razorpay webhook
 │   └── admin.py         # Read-only billing & payment inspection
+├── Dockerfile           # Python 3.12 slim (ARM64 & AMD64), Gunicorn, WhiteNoise, healthcheck
+├── .dockerignore
+├── docker-compose.yml   # Django (web) + PostgreSQL 16 (db) + Redis 7 (redis) with persistent storage
 ├── .env.example         # Environment variables template (no real secrets)
 ├── requirements.txt     # Production & development Python dependencies
 └── manage.py
@@ -34,7 +37,7 @@ rozzi-backend/
 
 ---
 
-## Local Setup
+## Local Setup (Without Docker)
 
 ### 1. Create and Activate a Virtual Environment
 
@@ -67,23 +70,20 @@ Copy `.env.example` to `.env` (never commit `.env`):
 cp .env.example .env
 ```
 
-For quick local development, you can set `DEBUG=True` and omit `DATABASE_URL` to use the local SQLite fallback (`db.sqlite3`), or point `DATABASE_URL` to a local PostgreSQL instance.
+For quick local development without PostgreSQL/Redis, set `DEBUG=True`, omit `DATABASE_URL` (falls back to SQLite `db.sqlite3`), and omit `REDIS_URL` (falls back to `LocMemCache`).
 
-### 4. PostgreSQL Setup (Local or Production)
+### 4. PostgreSQL Setup (Local or Managed)
 
-1. Create a PostgreSQL database and user:
+1. Create a PostgreSQL database and user (if running PostgreSQL manually):
    ```sql
    CREATE DATABASE rozzi;
    CREATE USER rozzi_user WITH PASSWORD 'strong_password';
    GRANT ALL PRIVILEGES ON DATABASE rozzi TO rozzi_user;
    ```
-2. Set `DATABASE_URL` in `.env`:
-   ```env
-   DATABASE_URL=postgresql://rozzi_user:strong_password@localhost:5432/rozzi
-   ```
-   *(For managed PostgreSQL on OCI or AWS RDS, append `?sslmode=require` as required by your provider.)*
+   > **Note on `pg_trgm`:** Migration `core/0014_enable_trigram_similarity.py` executes `CREATE EXTENSION IF NOT EXISTS pg_trgm;` on PostgreSQL. Ensure the database user has permission to create extensions (or enable `pg_trgm` as a DB admin beforehand on managed PostgreSQL services).
+2. Set `DATABASE_URL` in `.env` (append `?sslmode=require` if required by OCI Managed PostgreSQL or AWS RDS).
 
-### 5. Run Migrations, Collect Static Files & Create Admin
+### 5. Run Migrations, Setup Admin Groups & Create Admin
 
 ```bash
 python manage.py migrate
@@ -91,25 +91,65 @@ python manage.py setup_admin_groups
 python manage.py createsuperuser
 ```
 
-For production (`DEBUG=False`), collect static assets for WhiteNoise:
-
-```bash
-python manage.py collectstatic --noinput
-```
-
 ### 6. Run the Server
 
-- **Local Development:**
-  ```bash
-  python manage.py runserver 0.0.0.0:8000
-  ```
-- **Production WSGI (Gunicorn):**
-  ```bash
-  gunicorn backend.wsgi:application --bind 0.0.0.0:8000 --workers 3
-  ```
+```bash
+python manage.py runserver 0.0.0.0:8000
+```
 
 API root: `http://localhost:8000/api/`  
 Django Admin: `http://localhost:8000/admin/`
+
+---
+
+## Docker & OCI Deployment (ARM64 / AMD64)
+
+The included `Dockerfile` uses `python:3.12-slim` (multi-arch, natively supporting OCI Ampere ARM64), serves static files with WhiteNoise, runs as a non-root user (`appuser`), and starts Gunicorn (`backend.wsgi:application`).
+
+### 1. Prepare Production `.env` on the Server
+
+```bash
+cd rozzi-backend
+cp .env.example .env
+```
+
+Edit `.env` with production values:
+- Generate a strong `SECRET_KEY` (e.g., `python -c "import secrets; print(secrets.token_urlsafe(64))"`).
+- Set `DEBUG=False`.
+- Set `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS` to your domain(s).
+- Set strong `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and matching `DATABASE_URL` (use `@db:5432/` for the bundled Compose PostgreSQL, or your managed OCI PostgreSQL endpoint).
+- Set your rotated `CLOUDINARY_*`, `RAZORPAY_*`, and `GOOGLE_*` variables.
+- If temporarily testing HTTP before attaching TLS/Nginx, set `SECURE_SSL_REDIRECT=False`, `SESSION_COOKIE_SECURE=False`, `CSRF_COOKIE_SECURE=False` (re-enable `True` once HTTPS is active).
+
+### 2. Build and Start Containers
+
+```bash
+docker compose up -d --build
+```
+
+### 3. Run Database Migrations & Initial Setup
+
+```bash
+docker compose exec web python manage.py migrate --noinput
+docker compose exec web python manage.py setup_admin_groups
+docker compose exec web python manage.py createsuperuser
+```
+
+### 4. Verify Health & Logs
+
+```bash
+docker compose ps
+curl http://localhost:8000/api/health/
+curl http://localhost:8000/api/health/db/
+docker compose logs -f web
+```
+
+### 5. Reverse Proxy (HTTPS)
+
+Terminate TLS in front of port `8000` (using Nginx, Caddy, or an OCI Load Balancer) and forward:
+- `Host`
+- `X-Forwarded-For`
+- `X-Forwarded-Proto: https`
 
 ---
 
@@ -120,7 +160,7 @@ python manage.py check
 python manage.py test
 ```
 
-For production-readiness checks (with production env vars loaded):
+For production security checks (with production `.env` loaded):
 
 ```bash
 python manage.py check --deploy
@@ -132,25 +172,5 @@ python manage.py check --deploy
 
 | Endpoint | Method | Auth | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/api/health/` | `GET` | Public | Application liveness check. Always returns `200 OK` JSON when Django is running, even if the database is temporarily unreachable. |
+| `/api/health/` | `GET` | Public | Application liveness check. Always returns `200 OK` JSON when Django is running, even if the database is temporarily unavailable. |
 | `/api/health/db/` | `GET` | Public | Database readiness check (`SELECT 1`). Returns `200 OK` when connected or `503 Service Unavailable` when disconnected. |
-
-Example:
-
-```bash
-curl http://localhost:8000/api/health/
-curl http://localhost:8000/api/health/db/
-```
-
----
-
-## Required Production Environment Variables
-
-See `.env.example` for the full list:
-
-- **Core:** `SECRET_KEY`, `DEBUG=False`, `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS`
-- **Database:** `DATABASE_URL`, `DB_CONN_MAX_AGE`
-- **Security (HTTPS behind load balancer/reverse proxy):** `SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS`
-- **Storage:** `MEDIA_STORAGE_BACKEND` (`cloudinary` / `local` / future `s3`), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
-- **Auth & Payments:** `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_ANDROID_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `RAZORPAY_PLAN_SEEKER_29`, `RAZORPAY_PLAN_RECRUITER_99`
-- **Optional Cache/Queue:** `REDIS_URL`, `CELERY_TASK_ALWAYS_EAGER`

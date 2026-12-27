@@ -185,6 +185,9 @@ class RazorpayWebhookView(APIView):
         payload_body = request.body.decode('utf-8')
         signature = request.headers.get('X-Razorpay-Signature')
         webhook_secret = settings.RAZORPAY_WEBHOOK_SECRET
+
+        if not webhook_secret and not getattr(settings, 'TESTING', False):
+            return Response({'error': 'Webhook secret is not configured'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
         # Verify Razorpay signature
         client = get_razorpay_client()

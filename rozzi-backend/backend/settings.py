@@ -23,8 +23,9 @@ except ImportError:
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Detect build-time collectstatic so container builds can run without runtime DB/secrets
+# Detect build-time collectstatic and test runs
 IS_COLLECTSTATIC = 'collectstatic' in sys.argv
+TESTING = 'test' in sys.argv
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
@@ -370,10 +371,10 @@ STORAGES = {
     },
 }
 
-# Razorpay Configuration
-RAZORPAY_KEY_ID = config('RAZORPAY_KEY_ID', default='rzp_test_placeholder_key')
-RAZORPAY_KEY_SECRET = config('RAZORPAY_KEY_SECRET', default='placeholder_secret')
-RAZORPAY_WEBHOOK_SECRET = config('RAZORPAY_WEBHOOK_SECRET', default='placeholder_webhook_secret')
+# Razorpay Configuration (must be provided via environment variables)
+RAZORPAY_KEY_ID = config('RAZORPAY_KEY_ID', default='')
+RAZORPAY_KEY_SECRET = config('RAZORPAY_KEY_SECRET', default='')
+RAZORPAY_WEBHOOK_SECRET = config('RAZORPAY_WEBHOOK_SECRET', default='')
 
 # Google Authentication Client IDs (Audience verification)
 GOOGLE_CLIENT_IDS = [
